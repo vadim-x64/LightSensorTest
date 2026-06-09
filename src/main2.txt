@@ -1,0 +1,131 @@
+#include <Arduino.h>
+#include <WiFi.h>
+#include <WebServer.h>
+#include <Adafruit_NeoPixel.h>
+
+const char* ssid = "";
+const char* password = "";
+const int led_pin = 8;
+const int num_pixels = 1;
+
+Adafruit_NeoPixel pixels(num_pixels, led_pin, NEO_GRB + NEO_KHZ800);
+WebServer server(80);
+
+enum Mode {STATIC, RAINBOW, DISCO};
+Mode currentMode = STATIC;
+
+unsigned long lastUpdate = 0;
+uint16_t rainbowIndex = 0;
+
+const char* html_page = R"rawliteral(
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ESP32 LED Control</title>
+  <style>
+    body { text-align: center; font-family: Arial; margin-top: 50px; background-color: #222; color: white; }
+    input[type="color"] { width: 150px; height: 150px; border: none; cursor: pointer; border-radius: 10px; margin-bottom: 20px; }
+    button { background-color: #4CAF50; color: white; padding: 15px 32px; text-align: center; font-size: 16px; margin: 10px; border: none; border-radius: 8px; cursor: pointer; width: 220px; }
+    button.disco { background-color: #f44336; }
+  </style>
+</head>
+<body>
+  <h1>Керування світлом</h1>
+  <p>Обери статичний колір:</p>
+  <input type="color" id="colorPicker" onchange="sendColor()"><br>
+  
+  <p>Або обери ефект:</p>
+  <button onclick="setMode('rainbow')">Плавний градієнт</button><br>
+  <button class="disco" onclick="setMode('disco')">Різка гірлянда</button>
+  
+  <script>
+    function sendColor() {
+      var color = document.getElementById("colorPicker").value;
+      fetch("/setcolor?hex=" + color.substring(1));
+    }
+    
+    function setMode(modeName) {
+      fetch("/setmode?mode=" + modeName);
+    }
+  </script>
+</body>
+</html>
+)rawliteral";
+
+void handleRoot() {
+  server.send(200, "text/html", html_page);
+}
+
+void handleColor() {
+  if (server.hasArg("hex")) {
+    currentMode = STATIC; 
+    String hexStr = server.arg("hex");
+
+    long number = strtol(hexStr.c_str(), NULL, 16);
+    int r = number >> 16;
+    int g = number >> 8 & 0xFF;
+    int b = number & 0xFF;
+
+    pixels.setPixelColor(0, pixels.Color(r, g, b));
+    pixels.show();
+    server.send(200, "text/plain", "Ок");
+  }
+}
+
+void handleMode() {
+  if (server.hasArg("mode")) {
+    String mode = server.arg("mode");
+    
+    if (mode == "rainbow") {
+      currentMode = RAINBOW;
+    } else if (mode == "disco") {
+      currentMode = DISCO;
+    }
+
+    server.send(200, "text/plain", "Ок");
+  }
+}
+
+void setup() {
+  Serial.begin(115200);
+
+  pixels.begin();
+  pixels.setBrightness(100);
+  pixels.clear();
+  pixels.show();
+
+  WiFi.begin(ssid, password);
+
+  while (WiFi.status() != WL_CONNECTED) {
+    delay(500);
+  }
+
+  server.on("/", handleRoot);
+  server.on("/setcolor", handleColor);
+  server.on("/setmode", handleMode);
+  server.begin();
+}
+
+void loop() {
+  server.handleClient();
+
+  if (currentMode == RAINBOW) {
+    if (millis() - lastUpdate > 10) {
+      lastUpdate = millis();
+      pixels.setPixelColor(0, pixels.ColorHSV(rainbowIndex, 255, 255));
+      pixels.show();
+      rainbowIndex += 256;
+    } 
+  } 
+  else if (currentMode == DISCO) {
+    if (millis() - lastUpdate > 200) {
+      lastUpdate = millis();
+      pixels.setPixelColor(0, pixels.Color(random(0, 256), random(0, 256), random(0, 256)));
+      pixels.show();
+    }
+  }
+}
+
+// підключення по wifi та керування через браузер

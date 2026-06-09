@@ -1,0 +1,42 @@
+#include <Arduino.h>
+#include <Adafruit_NeoPixel.h>
+
+const int led_pin = 8;
+const int num_pixels = 1;
+
+Adafruit_NeoPixel pixels(num_pixels, led_pin, NEO_GRB + NEO_KHZ800);
+
+void setup() {
+  Serial.begin(115200);
+  delay (1000);
+  Serial.println("Запуск системи...");
+
+  pixels.begin();
+  pixels.setBrightness(50);
+  pixels.clear();
+  pixels.show();
+}
+
+void loop() {
+  pixels.setPixelColor(0, pixels.Color(255, 0, 0));
+  pixels.show();
+  Serial.println("Світиться червоний колір!");
+  delay(1000);
+  
+  pixels.setPixelColor(0, pixels.Color(0, 255, 0));
+  pixels.show();
+  Serial.println("Світиться зелений колір!");
+  delay(1000);
+
+  pixels.setPixelColor(0, pixels.Color(0, 0, 255));
+  pixels.show();
+  Serial.println("Світиться синій колір!");
+  delay(1000);
+
+  pixels.setPixelColor(0, pixels.Color(255, 255, 0));
+  pixels.show();
+  Serial.println("Світиться жовтий колір!");
+  delay(1000);
+}
+
+// кольори перемикаються почергово один за одним
